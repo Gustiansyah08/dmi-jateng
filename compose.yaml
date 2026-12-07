@@ -1,0 +1,31 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dmi-app
+    working_dir: /var/www
+    volumes:
+      - ./:/var/www
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    command: php artisan serve --host=0.0.0.0 --port=8000
+
+  db:
+    image: mysql:8.4
+    container_name: dmi-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: dmi
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: dmi
+      MYSQL_PASSWORD: dmi
+    ports:
+      - "3307:3306"
+    volumes:
+      - dmi_mysql_data:/var/lib/mysql
+
+volumes:
+  dmi_mysql_data:
