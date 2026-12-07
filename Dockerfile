@@ -8,6 +8,7 @@ RUN apt-get update && apt-get install -y \
     libonig-dev \
     libxml2-dev \
     curl \
+    ca-certificates \
     && docker-php-ext-install \
     pdo_mysql \
     mbstring \
