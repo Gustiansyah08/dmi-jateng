@@ -1,38 +1,65 @@
-FROM php:8.4-cli
+FROM php:8.4-cli AS app
 
-RUN apt-get update && apt-get install -y \
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     unzip \
     libzip-dev \
-    libpng-dev \
-    libonig-dev \
-    libxml2-dev \
-    curl \
-    ca-certificates \
+    libpq-dev \
+    libicu-dev \
     && docker-php-ext-install \
     pdo_mysql \
-    mbstring \
-    bcmath \
+    pdo_pgsql \
     zip \
+    intl \
+    bcmath \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-WORKDIR /var/www
+ENV COMPOSER_ALLOW_SUPERUSER=1
 
 COPY . .
 
-RUN composer install --no-dev --optimize-autoloader
+RUN mkdir -p \
+    storage/framework/cache/data \
+    storage/framework/sessions \
+    storage/framework/views \
+    storage/logs \
+    bootstrap/cache
 
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
-    && apt-get update \
-    && apt-get install -y nodejs \
-    && npm install \
-    && npm run build \
-    && rm -rf /var/lib/apt/lists/*
+RUN composer install \
+    --no-dev \
+    --optimize-autoloader \
+    --no-interaction \
+    --prefer-dist
+
+FROM node:22-slim AS assets
+
+WORKDIR /app
+
+COPY --from=app /app ./
+
+RUN if [ -f package.json ]; then \
+        if [ -f package-lock.json ]; then \
+            npm ci; \
+        else \
+            npm install; \
+        fi && \
+        npm run build; \
+    fi
+
+FROM app
+
+COPY --from=assets /app/public/build ./public/build
 
 RUN php artisan storage:link || true
 
+ENV PORT=3000
+ENV PHP_CLI_SERVER_WORKERS=4
+ENV LOG_CHANNEL=stderr
+
 EXPOSE 3000
 
-CMD ["sh", "-c", "php artisan serve --host=0.0.0.0 --port=3000"]
+CMD ["sh", "-c", "exec php artisan serve --host=0.0.0.0 --port=$PORT"]
