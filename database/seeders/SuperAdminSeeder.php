@@ -17,7 +17,7 @@ class SuperAdminSeeder extends Seeder
         $user->role = 'superadmin';
 
         $user->save();
-i
+
         $this->command->info('Superadmin berhasil disimpan/diupdate.');
     }
 }
